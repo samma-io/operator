@@ -156,13 +156,13 @@ def init_operator():
         profiles_cm = client.V1ConfigMap(
             metadata=client.V1ObjectMeta(name="scanner-profiles", namespace=NAMESPACE),
             data={
-                "default": "http-headers-scanner,http-redirect-scanner,tls-scanner,nikto,nmap/http,port-scanner,traceroute-scanner,ssh-banner-scanner,nmap/port,nmap/tls,dns-scanner,whois-scanner",
+                "default": "http-headers-scanner,http-redirect-scanner,tls-scanner,nikto,nmap/http,port-scanner,traceroute-scanner,ssh-banner-scanner,nmap/port,nmap/tls,dns-scanner,whois-scanner,waf-scanner",
                 "web":     "http-headers-scanner,http-redirect-scanner,tls-scanner,nikto,nmap/http",
                 "network": "port-scanner,traceroute-scanner,ssh-banner-scanner,nmap/port,nmap/tls",
                 "dns":     "dns-scanner,whois-scanner",
-                "detect":  "port-scanner,dns-scanner,http-headers-scanner,tls-scanner,traceroute-scanner,ssh-banner-scanner,whois-scanner,http-redirect-scanner",
+                "detect":  "port-scanner,dns-scanner,http-headers-scanner,tls-scanner,traceroute-scanner,ssh-banner-scanner,whois-scanner,http-redirect-scanner,waf-scanner",
                 "classic": "nikto,nmap/port,nmap/http,nmap/tls,tsunami",
-                "all":     "http-headers-scanner,http-redirect-scanner,tls-scanner,nikto,nmap/http,port-scanner,traceroute-scanner,ssh-banner-scanner,nmap/port,nmap/tls,dns-scanner,whois-scanner,tsunami",
+                "all":     "http-headers-scanner,http-redirect-scanner,tls-scanner,nikto,nmap/http,port-scanner,traceroute-scanner,ssh-banner-scanner,nmap/port,nmap/tls,dns-scanner,whois-scanner,waf-scanner,tsunami",
                 "full":    "nmap,nikto,tsunami,base",
             }
         )

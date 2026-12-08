@@ -78,6 +78,7 @@ tag or a digest with `scanners.images.<scanner>` (see [Scan Jobs and CronJobs](#
 | `traceroute-scanner` | `ghcr.io/samma-io/detect-traceroute-scanner:2.0.5` |
 | `ssh-banner-scanner` | `ghcr.io/samma-io/detect-ssh-banner-scanner:2.0.5` |
 | `whois-scanner` | `ghcr.io/samma-io/detect-whois-scanner:2.0.5` |
+| `waf-scanner` | `ghcr.io/samma-io/detect-waf-scanner:2.0.5` |
 
 **classic**: the traditional scanners. Single container, NATS vars passed through env. nmap and
 nikto are rebuilt images from [samma-io/nmap](https://github.com/samma-io/nmap) and
@@ -962,13 +963,13 @@ Profiles are stored in the `scanner-profiles` ConfigMap in the operator's namesp
 
 | Profile | Scanners | Use when |
 |---|---|---|
-| `default` | All 12 detect + classic scanners (no tsunami) | Full scan of a new target |
+| `default` | All 13 detect + classic scanners (no tsunami) | Full scan of a new target |
 | `web` | http-headers, http-redirect, tls, nikto, nmap/http | Web application targets |
 | `network` | port, traceroute, ssh-banner, nmap/port, nmap/tls | Infrastructure / server targets |
 | `dns` | dns-scanner, whois-scanner | Domain intelligence only |
-| `detect` | All 8 modern detect scanners | NATS-native lightweight scan |
+| `detect` | All 9 modern detect scanners | NATS-native lightweight scan |
 | `classic` | nikto, nmap (port/http/tls), tsunami | Traditional deep scan |
-| `all` | All 12 scanners + tsunami | Maximum coverage |
+| `all` | All 13 scanners + tsunami | Maximum coverage |
 | `full` | nmap, nikto, tsunami, base | Legacy full scan |
 
 Customise profiles by patching the ConfigMap:

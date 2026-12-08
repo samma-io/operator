@@ -85,6 +85,7 @@ scanners:
     - ssh-banner-scanner
     - tls-scanner
     - traceroute-scanner
+    - waf-scanner
     - whois-scanner
   # The rebuilt classic images (github.com/samma-io/nmap and samma-io/nikto),
   # each released on its own: ghcr.io/samma-io/<name>:<tag>. These are the
