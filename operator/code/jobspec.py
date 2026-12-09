@@ -344,6 +344,7 @@ DETECT_SCANNERS = (
     "ssh-banner-scanner",
     "tls-scanner",
     "traceroute-scanner",
+    "waf-scanner",
     "whois-scanner",
 )
 

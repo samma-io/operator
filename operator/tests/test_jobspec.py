@@ -456,6 +456,32 @@ class BuildJobTests(unittest.TestCase):
         self.assertEqual(jobspec.DETECT_ENV, {"http-headers-scanner": {"HTTPS": "True", "PORT": "443"}},
                          "every other detect scanner runs on its image defaults")
 
+    def test_waf_scanner_is_a_detect_scanner(self):
+        self.assertIn("waf-scanner", jobspec.DETECT_SCANNERS)
+        spec, variant = run("waf-scanner")
+        job = jobspec.build_job(spec, variant, "www.example.com", ENV, self.settings, owner=OWNER)
+        container = container_of(job)
+        self.assertEqual(container["name"], "waf-scanner")
+        self.assertEqual(container["image"], "ghcr.io/samma-io/detect-waf-scanner:latest")
+        self.assertEqual(env_dict(container)["TARGET"], "www.example.com")
+        self.assertNotIn("command", container)
+
+    def test_waf_scanner_is_in_the_detect_all_and_default_profiles(self):
+        # The profiles live in a dict literal inside init_operator(), which
+        # imports kopf, so read the source instead of importing it.
+        import os
+        path = os.path.join(os.path.dirname(__file__), "..", "code", "operator_handler.py")
+        with open(path) as handle:
+            source = handle.read()
+        for profile in ("default", "detect", "all"):
+            with self.subTest(profile=profile):
+                line = [l for l in source.splitlines() if l.strip().startswith('"%s":' % profile)][0]
+                self.assertIn("waf-scanner", line.split(":", 1)[1].strip().strip(",").strip('"').split(","))
+        for profile in ("web", "network", "dns", "classic", "full"):
+            with self.subTest(profile=profile):
+                line = [l for l in source.splitlines() if l.strip().startswith('"%s":' % profile)][0]
+                self.assertNotIn("waf-scanner", line)
+
     def test_settings_reach_the_job(self):
         s = settings(namespace="scans", scanner_service_account="runner", scan_deadline_seconds=60, ttl_seconds_after_finished=10, run_as_user=4242, image_pull_policy="IfNotPresent",
                      resources={"requests": {"cpu": "1m", "memory": "1Mi"}, "limits": {"cpu": "2", "memory": "2Gi"}})

@@ -539,6 +539,8 @@ spec:
               value: "ghcr.io/samma-io/detect-tls-scanner:2.0.5"
             - name: SAMMA_SCANNER_IMAGE_TRACEROUTE_SCANNER
               value: "ghcr.io/samma-io/detect-traceroute-scanner:2.0.5"
+            - name: SAMMA_SCANNER_IMAGE_WAF_SCANNER
+              value: "ghcr.io/samma-io/detect-waf-scanner:2.0.5"
             - name: SAMMA_SCANNER_IMAGE_WHOIS_SCANNER
               value: "ghcr.io/samma-io/detect-whois-scanner:2.0.5"
             # nmap and nikto, pinned to the builds this operator was tested
