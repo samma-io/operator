@@ -36,6 +36,8 @@ Every scanner container gets `TARGET`, `SAMMA_IO_SCANNER`, the Scanner's env (se
 
 Image references: `SAMMA_SCANNER_IMAGE_<NAME>` (full reference, `-` as `_`), else `SAMMA_SCANNER_IMAGE_PREFIX` plus the image base name and `SAMMA_SCANNER_IMAGE_TAG`, else the table default. The chart maps `scanners.images`, `scanners.imagePrefix` and `scanners.imageTag` to these, and renders one `SAMMA_SCANNER_IMAGE_<NAME>` per name in `scanners.detectScanners` as `<imagePrefix, else ghcr.io/samma-io>/detect-<name>:<imageTag, else detectTag>` unless `scanners.images` names that scanner, and likewise one per entry of `scanners.classicTags` (`nmap`, `nikto`) as `<imagePrefix, else ghcr.io/samma-io>/<name>:<imageTag, else its classicTags entry>` (`templates/operator.yaml`). `test_classic_pins_match_chart_and_manifest` checks that `CLASSIC_TAGS`, `values.yaml` and the manifest agree.
 
+**Headless browser** (`external-resources-scanner`, `ScannerSpec.browser=True`, listed in `BROWSER_SCANNERS`): runs with `settings.browser_resources` (`SAMMA_BROWSER_*`, chart `scanners.browser`), a memory-backed `/dev/shm` emptyDir (`SAMMA_BROWSER_SHM_SIZE`) and `BROWSER_ENV` (`BROWSER_NO_SANDBOX=1`, `HOME=/tmp`); the pod's security context is unchanged (no capability added, the pod is the sandbox, README "Headless-browser scanners"). It is deliberately not yet in `scanners.detectScanners` or the profiles: that waits for a detect release that contains the image.
+
 Adding a scanner: add a `ScannerSpec` to `SCANNERS`, add it to the profiles in `init_operator()`, extend `operator/tests/test_jobspec.py`. `/add-scanner` in `.claude/commands/` walks through it.
 
 ### Scanner profiles

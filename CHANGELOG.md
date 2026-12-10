@@ -5,6 +5,14 @@ A release is a tag `v<version>` on `main`. Pushing it runs
 `oci://ghcr.io/samma-io/charts/samma-operator` and the images to
 `ghcr.io/samma-io/samma-{operator,api,bridge}` (README, "Releases").
 
+## Unreleased
+
+- Headless-browser scanner support (operator#57): `ScannerSpec.browser` gives a scanner its own
+  resources (`scanners.browser.resources`, default 250m/512Mi requests, 1/1Gi limits), a
+  memory-backed `/dev/shm` (`scanners.browser.shmSize`, 256Mi) and `BROWSER_NO_SANDBOX=1`; no
+  capability is added. `external-resources-scanner` is in the table but not yet in the profiles or
+  `scanners.detectScanners`. README, "Headless-browser scanners".
+
 ## 0.2.13
 
 - Prometheus scraping for the bridge and the api. `metrics.podMonitor.enabled` (off by default)

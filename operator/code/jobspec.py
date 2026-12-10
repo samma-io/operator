@@ -76,6 +76,13 @@ ENV_CPU_REQUEST = "SAMMA_SCANNER_CPU_REQUEST"
 ENV_MEMORY_REQUEST = "SAMMA_SCANNER_MEMORY_REQUEST"
 ENV_CPU_LIMIT = "SAMMA_SCANNER_CPU_LIMIT"
 ENV_MEMORY_LIMIT = "SAMMA_SCANNER_MEMORY_LIMIT"
+# Headless-browser scanners (ScannerSpec.browser) get their own resources and
+# a memory-backed /dev/shm; see BROWSER_ENV below for the sandbox decision.
+ENV_BROWSER_CPU_REQUEST = "SAMMA_BROWSER_CPU_REQUEST"
+ENV_BROWSER_MEMORY_REQUEST = "SAMMA_BROWSER_MEMORY_REQUEST"
+ENV_BROWSER_CPU_LIMIT = "SAMMA_BROWSER_CPU_LIMIT"
+ENV_BROWSER_MEMORY_LIMIT = "SAMMA_BROWSER_MEMORY_LIMIT"
+ENV_BROWSER_SHM_SIZE = "SAMMA_BROWSER_SHM_SIZE"
 ENV_QUEUE_INTERVAL = "SAMMA_QUEUE_INTERVAL_SECONDS"
 ENV_DEFAULT_SCHEDULE = "SAMMA_IO_WEEKLY_SCHEDULE"
 # The Secret holding the NATS passwords (README, "NATS authentication") and
@@ -107,6 +114,27 @@ ENV_NATS_PASSWORD = "NATS_PASSWORD"
 DEFAULT_RESOURCES = {
     "requests": {"cpu": "100m", "memory": "128Mi"},
     "limits": {"cpu": "1", "memory": "512Mi"},
+}
+# A Chromium scanner needs 512 MB to 1 GB. The memory-backed /dev/shm counts
+# against the container's memory limit, so the limit leaves room for it.
+DEFAULT_BROWSER_RESOURCES = {
+    "requests": {"cpu": "250m", "memory": "512Mi"},
+    "limits": {"cpu": "1", "memory": "1Gi"},
+}
+DEFAULT_BROWSER_SHM_SIZE = "256Mi"
+# Chromium's own sandbox needs user namespaces or CAP_SYS_ADMIN, and a pod
+# with every capability dropped and the RuntimeDefault seccomp profile has
+# neither. Instead of adding a capability or shipping a Localhost seccomp
+# profile (node-level state the operator cannot install), the browser runs
+# with --no-sandbox and the pod is the sandbox: non-root, all capabilities
+# dropped, no privilege escalation, RuntimeDefault seccomp, read-only root
+# filesystem, no service account token, one short-lived Job, egress limited
+# to public addresses by the samma-scanners NetworkPolicy. The scanner reads
+# BROWSER_NO_SANDBOX=1 and adds the flag; HOME and the Chromium profile live
+# in /tmp, the only writable paths are /out, /tmp and /dev/shm.
+BROWSER_ENV = {
+    "BROWSER_NO_SANDBOX": "1",
+    "HOME": "/tmp",
 }
 
 # Scanner spec fields that become environment variables in the scanner pod,
@@ -148,6 +176,8 @@ class Settings(object):
         nats_scanner_user=DEFAULT_NATS_SCANNER_USER,
         legacy_base_scanner=False,
         allowed_scanners=None,
+        browser_resources=None,
+        browser_shm_size=DEFAULT_BROWSER_SHM_SIZE,
     ):
         self.namespace = namespace
         self.scanner_service_account = scanner_service_account
@@ -161,6 +191,8 @@ class Settings(object):
         self.image_pull_policy = image_pull_policy
         self.image_overrides = dict(image_overrides or {})
         self.resources = resources or json.loads(json.dumps(DEFAULT_RESOURCES))
+        self.browser_resources = browser_resources or json.loads(json.dumps(DEFAULT_BROWSER_RESOURCES))
+        self.browser_shm_size = browser_shm_size
         self.queue_interval_seconds = queue_interval_seconds
         self.default_schedule = default_schedule
         self.nats_secret = (nats_secret or "").strip()
@@ -211,6 +243,16 @@ class Settings(object):
                 "memory": text(ENV_MEMORY_LIMIT, DEFAULT_RESOURCES["limits"]["memory"]),
             },
         }
+        browser_resources = {
+            "requests": {
+                "cpu": text(ENV_BROWSER_CPU_REQUEST, DEFAULT_BROWSER_RESOURCES["requests"]["cpu"]),
+                "memory": text(ENV_BROWSER_MEMORY_REQUEST, DEFAULT_BROWSER_RESOURCES["requests"]["memory"]),
+            },
+            "limits": {
+                "cpu": text(ENV_BROWSER_CPU_LIMIT, DEFAULT_BROWSER_RESOURCES["limits"]["cpu"]),
+                "memory": text(ENV_BROWSER_MEMORY_LIMIT, DEFAULT_BROWSER_RESOURCES["limits"]["memory"]),
+            },
+        }
         return cls(
             namespace=text(ENV_NAMESPACE, DEFAULT_NAMESPACE),
             scanner_service_account=text(ENV_SCANNER_SERVICE_ACCOUNT, DEFAULT_SCANNER_SERVICE_ACCOUNT),
@@ -230,6 +272,8 @@ class Settings(object):
             nats_scanner_user=text(ENV_NATS_SCANNER_USER, DEFAULT_NATS_SCANNER_USER),
             legacy_base_scanner=flag(ENV_LEGACY_BASE_SCANNER, False),
             allowed_scanners=parse_allowed_scanners(env.get(ENV_ALLOWED_SCANNERS)),
+            browser_resources=browser_resources,
+            browser_shm_size=text(ENV_BROWSER_SHM_SIZE, DEFAULT_BROWSER_SHM_SIZE),
         )
 
 
@@ -261,6 +305,7 @@ class ScannerSpec(object):
         sidecars=None,
         volumes=None,
         reports=False,
+        browser=False,
     ):
         self.name = name
         self.image = image
@@ -286,6 +331,9 @@ class ScannerSpec(object):
         # extra pod volumes. Only the legacy base scanner uses them.
         self.sidecars = sidecars
         self.volumes = volumes
+        # True for a scanner that drives headless Chromium: it gets
+        # settings.browser_resources, a memory-backed /dev/shm and BROWSER_ENV.
+        self.browser = bool(browser)
 
 
 def _tsunami_args(target):
@@ -338,6 +386,7 @@ _BASE_VOLUMES = [
 
 DETECT_SCANNERS = (
     "dns-scanner",
+    "external-resources-scanner",
     "http-headers-scanner",
     "http-redirect-scanner",
     "port-scanner",
@@ -347,6 +396,9 @@ DETECT_SCANNERS = (
     "waf-scanner",
     "whois-scanner",
 )
+
+# Detect scanners that run a headless browser (see BROWSER_ENV).
+BROWSER_SCANNERS = ("external-resources-scanner",)
 
 # Extra environment per detect scanner. http-headers-scanner judges HSTS
 # only over HTTPS and its image defaults to HTTPS=False. PORT is set with
@@ -363,8 +415,9 @@ for _name in DETECT_SCANNERS:
     SCANNERS[_name] = ScannerSpec(
         _name,
         "ghcr.io/samma-io/detect-{0}:latest".format(_name),
-        env=DETECT_ENV.get(_name),
+        env=dict(DETECT_ENV.get(_name) or {}, **(BROWSER_ENV if _name in BROWSER_SCANNERS else {})),
         reports=True,
+        browser=_name in BROWSER_SCANNERS,
     )
 
 # The rebuilt classic images (samma-io/nmap, samma-io/nikto): no shell, no
@@ -682,13 +735,15 @@ def build_container(spec, variant, target, env, settings):
         "name": variant.container,
         "image": image_for(spec, settings),
         "env": container_env,
-        "resources": settings.resources,
+        "resources": settings.browser_resources if spec.browser else settings.resources,
         "securityContext": _container_security_context(spec.sudo, net_raw),
         "volumeMounts": [
             {"name": "out", "mountPath": "/out"},
             {"name": "tmp", "mountPath": "/tmp"},
         ],
     }
+    if spec.browser:
+        container["volumeMounts"].append({"name": "shm", "mountPath": "/dev/shm"})
     if settings.image_pull_policy:
         container["imagePullPolicy"] = settings.image_pull_policy
     if variant.command:
@@ -703,6 +758,8 @@ def build_pod_template(spec, variant, target, env, settings, labels, annotations
     if spec.sidecars:
         containers.extend(spec.sidecars(settings))
     volumes = [{"name": "out", "emptyDir": {}}, {"name": "tmp", "emptyDir": {}}]
+    if spec.browser:
+        volumes.append({"name": "shm", "emptyDir": {"medium": "Memory", "sizeLimit": settings.browser_shm_size}})
     if spec.volumes:
         volumes.extend(json.loads(json.dumps(spec.volumes)))
     return {

@@ -557,6 +557,17 @@ spec:
               value: "1"
             - name: SAMMA_SCANNER_MEMORY_LIMIT
               value: "512Mi"
+            # Headless-browser scanners (external-resources-scanner).
+            - name: SAMMA_BROWSER_CPU_REQUEST
+              value: "250m"
+            - name: SAMMA_BROWSER_MEMORY_REQUEST
+              value: "512Mi"
+            - name: SAMMA_BROWSER_CPU_LIMIT
+              value: "1"
+            - name: SAMMA_BROWSER_MEMORY_LIMIT
+              value: "1Gi"
+            - name: SAMMA_BROWSER_SHM_SIZE
+              value: "256Mi"
             # NATS credentials for scanner pods (README, "NATS authentication").
             - name: SAMMA_NATS_SECRET
               value: "samma-nats-auth"

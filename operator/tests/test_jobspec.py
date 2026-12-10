@@ -482,6 +482,85 @@ class BuildJobTests(unittest.TestCase):
                 line = [l for l in source.splitlines() if l.strip().startswith('"%s":' % profile)][0]
                 self.assertNotIn("waf-scanner", line)
 
+    def test_browser_scanner_gets_resources_shm_and_env(self):
+        self.assertIn("external-resources-scanner", jobspec.BROWSER_SCANNERS)
+        spec, variant = run("external-resources-scanner")
+        self.assertTrue(spec.browser and spec.reports)
+        job = jobspec.build_job(spec, variant, "www.example.com", ENV, self.settings, owner=OWNER)
+        container = container_of(job)
+        self.assertEqual(container["resources"], jobspec.DEFAULT_BROWSER_RESOURCES)
+        self.assertNotEqual(container["resources"], self.settings.resources)
+        mounts = {m["name"]: m["mountPath"] for m in container["volumeMounts"]}
+        self.assertEqual(mounts, {"out": "/out", "tmp": "/tmp", "shm": "/dev/shm"})
+        pod = job["spec"]["template"]["spec"]
+        shm = [v for v in pod["volumes"] if v["name"] == "shm"][0]
+        self.assertEqual(shm["emptyDir"], {"medium": "Memory", "sizeLimit": "256Mi"})
+        env = env_dict(container)
+        self.assertEqual(env["BROWSER_NO_SANDBOX"], "1")
+        self.assertEqual(env["HOME"], "/tmp")
+        self.assertEqual(env["TARGET"], "www.example.com")
+
+    def test_browser_scanner_keeps_the_locked_down_pod(self):
+        spec, variant = run("external-resources-scanner")
+        job = jobspec.build_job(spec, variant, "www.example.com", ENV, self.settings, owner=OWNER)
+        container = container_of(job)
+        ctx = container["securityContext"]
+        self.assertEqual(ctx["capabilities"], {"drop": ["ALL"]})
+        self.assertFalse(ctx["allowPrivilegeEscalation"])
+        self.assertFalse(ctx["privileged"])
+        self.assertTrue(ctx["readOnlyRootFilesystem"])
+        self.assertTrue(ctx["runAsNonRoot"])
+        pod = job["spec"]["template"]["spec"]
+        self.assertEqual(pod["securityContext"]["seccompProfile"], {"type": "RuntimeDefault"})
+        self.assertFalse(pod["automountServiceAccountToken"])
+        self.assertNotIn("hostNetwork", pod)
+        self.assertNotIn("sidecars", job["spec"]["template"])
+        self.assertEqual(len(pod["containers"]), 1)
+
+    def test_browser_settings_come_from_the_environment(self):
+        s = jobspec.Settings.from_env({
+            "SAMMA_BROWSER_CPU_REQUEST": "500m", "SAMMA_BROWSER_MEMORY_REQUEST": "768Mi",
+            "SAMMA_BROWSER_CPU_LIMIT": "2", "SAMMA_BROWSER_MEMORY_LIMIT": "2Gi",
+            "SAMMA_BROWSER_SHM_SIZE": "512Mi",
+        })
+        self.assertEqual(s.browser_resources, {"requests": {"cpu": "500m", "memory": "768Mi"}, "limits": {"cpu": "2", "memory": "2Gi"}})
+        self.assertEqual(s.browser_shm_size, "512Mi")
+        spec, variant = run("external-resources-scanner")
+        job = jobspec.build_job(spec, variant, "www.example.com", ENV, s, owner=OWNER)
+        shm = [v for v in job["spec"]["template"]["spec"]["volumes"] if v["name"] == "shm"][0]
+        self.assertEqual(shm["emptyDir"]["sizeLimit"], "512Mi")
+        defaults = jobspec.Settings.from_env({})
+        self.assertEqual(defaults.browser_resources, jobspec.DEFAULT_BROWSER_RESOURCES)
+        self.assertEqual(defaults.browser_shm_size, "256Mi")
+
+    def test_other_scanners_get_no_shm_and_the_normal_resources(self):
+        for name in ("tls-scanner", "waf-scanner", "dns-scanner"):
+            with self.subTest(name=name):
+                spec, variant = run(name)
+                job = jobspec.build_job(spec, variant, "www.example.com", ENV, self.settings, owner=OWNER)
+                container = container_of(job)
+                self.assertEqual(container["resources"], self.settings.resources)
+                self.assertNotIn("shm", [v["name"] for v in job["spec"]["template"]["spec"]["volumes"]])
+                self.assertNotIn("BROWSER_NO_SANDBOX", env_dict(container))
+
+    def test_chart_and_manifest_browser_defaults_match_the_code(self):
+        import os
+        root = os.path.join(os.path.dirname(__file__), "..", "..")
+        with open(os.path.join(root, "manifest", "samma-operator.yaml")) as handle:
+            manifest = handle.read()
+        for name, value in (
+            ("SAMMA_BROWSER_CPU_REQUEST", jobspec.DEFAULT_BROWSER_RESOURCES["requests"]["cpu"]),
+            ("SAMMA_BROWSER_MEMORY_REQUEST", jobspec.DEFAULT_BROWSER_RESOURCES["requests"]["memory"]),
+            ("SAMMA_BROWSER_CPU_LIMIT", jobspec.DEFAULT_BROWSER_RESOURCES["limits"]["cpu"]),
+            ("SAMMA_BROWSER_MEMORY_LIMIT", jobspec.DEFAULT_BROWSER_RESOURCES["limits"]["memory"]),
+            ("SAMMA_BROWSER_SHM_SIZE", jobspec.DEFAULT_BROWSER_SHM_SIZE),
+        ):
+            with self.subTest(name=name):
+                self.assertIn('- name: %s\n              value: "%s"' % (name, value), manifest)
+        with open(os.path.join(root, "helm", "samma-operator", "values.yaml")) as handle:
+            values = handle.read()
+        self.assertIn("shmSize: %s" % jobspec.DEFAULT_BROWSER_SHM_SIZE, values)
+
     def test_settings_reach_the_job(self):
         s = settings(namespace="scans", scanner_service_account="runner", scan_deadline_seconds=60, ttl_seconds_after_finished=10, run_as_user=4242, image_pull_policy="IfNotPresent",
                      resources={"requests": {"cpu": "1m", "memory": "1Mi"}, "limits": {"cpu": "2", "memory": "2Gi"}})
