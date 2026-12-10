@@ -128,6 +128,21 @@ scanners:
     limits:
       cpu: "1"
       memory: 512Mi
+  # Scanners that drive headless Chromium (external-resources-scanner) use
+  # these instead of `resources`, and get a memory-backed /dev/shm of
+  # shmSize. The shm counts against the memory limit, so keep the limit
+  # above shmSize plus what Chromium needs (512Mi to 1Gi). The browser runs
+  # with --no-sandbox inside the locked-down pod (README, "Headless-browser
+  # scanners").
+  browser:
+    shmSize: 256Mi
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: "1"
+        memory: 1Gi
   # How many scan Jobs may run at the same time. A Scanner's first Jobs wait
   # in a queue for a free slot; scheduled runs share the limit (their
   # CronJobs create them suspended and the queue resumes them in a free

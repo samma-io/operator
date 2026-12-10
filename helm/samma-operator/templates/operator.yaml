@@ -141,6 +141,16 @@ spec:
               value: {{ .Values.scanners.resources.limits.cpu | quote }}
             - name: SAMMA_SCANNER_MEMORY_LIMIT
               value: {{ .Values.scanners.resources.limits.memory | quote }}
+            - name: SAMMA_BROWSER_CPU_REQUEST
+              value: {{ .Values.scanners.browser.resources.requests.cpu | quote }}
+            - name: SAMMA_BROWSER_MEMORY_REQUEST
+              value: {{ .Values.scanners.browser.resources.requests.memory | quote }}
+            - name: SAMMA_BROWSER_CPU_LIMIT
+              value: {{ .Values.scanners.browser.resources.limits.cpu | quote }}
+            - name: SAMMA_BROWSER_MEMORY_LIMIT
+              value: {{ .Values.scanners.browser.resources.limits.memory | quote }}
+            - name: SAMMA_BROWSER_SHM_SIZE
+              value: {{ .Values.scanners.browser.shmSize | quote }}
             # NATS credentials for scanner pods (README, "NATS authentication").
             # Empty means scanner pods connect without credentials.
             - name: SAMMA_NATS_SECRET

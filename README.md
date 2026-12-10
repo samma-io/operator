@@ -336,6 +336,33 @@ namespace you create yourself needs the same labels applied by hand. One trade-o
 `scanners.nmapRawSockets=true` adds `NET_RAW`, which baseline enforce rejects — such nmap pods are
 not scheduled until you relax the namespace's enforce label.
 
+### Headless-browser scanners
+
+A scanner that drives headless Chromium (`external-resources-scanner`, `ScannerSpec.browser=True`)
+needs more than the other scanners and a few settings the locked-down pod would otherwise
+break. Everything else in "Pod security" still applies; the pod gets no capability, no
+privilege escalation and no writable root filesystem.
+
+- **Resources.** Its own requests and limits, `scanners.browser.resources` (default 250m/512Mi
+  requests, 1 CPU/1Gi limits), not `scanners.resources`.
+- **`/dev/shm`.** Chromium crashes on the container runtime's 64 MiB default. The pod gets an
+  `emptyDir` with `medium: Memory` and `sizeLimit` `scanners.browser.shmSize` (default 256Mi)
+  mounted at `/dev/shm`. Memory-backed volumes count against the container's memory limit, so
+  keep the limit above `shmSize` plus what Chromium needs.
+- **Sandbox.** Chromium's own sandbox needs user namespaces or `CAP_SYS_ADMIN`, neither of which
+  a pod with `capabilities: drop: [ALL]` and `seccompProfile: RuntimeDefault` has. Two ways
+  around that: add capabilities or a Localhost seccomp profile, or run the browser with
+  `--no-sandbox`. The operator does the second, because a Localhost profile is state on every
+  node that the operator cannot install and a capability would weaken every scan pod. The pod is
+  the sandbox instead: non-root, no capabilities, no privilege escalation, RuntimeDefault
+  seccomp, read-only root, no ServiceAccount token, one short-lived Job per scan, and egress
+  limited to public addresses by the `samma-scanners` NetworkPolicy (see "Network policies"). The
+  scanner reads `BROWSER_NO_SANDBOX=1` and adds the flag.
+- **Writable paths.** `HOME=/tmp`, so the Chromium profile and caches go to `/tmp`; the scanner
+  writes results to `/out`. Nothing else is writable.
+- **Egress.** Unchanged: public addresses, DNS and NATS only. The scanner also refuses private and
+  link-local addresses itself.
+
 ### Allowed scanners
 
 `scanners.allowed` (`SAMMA_ALLOWED_SCANNERS`) lists the scanners the operator may run, by name.
@@ -1226,6 +1253,8 @@ curl -X DELETE http://localhost:8080/scanner \
 | `SAMMA_SCANNER_IMAGE_PULL_POLICY` | unset | `imagePullPolicy` of scanner containers. |
 | `SAMMA_SCANNER_IMAGE_<NAME>` | unset | Full image reference for one scanner, for example `SAMMA_SCANNER_IMAGE_HTTP_HEADERS_SCANNER`. |
 | `SAMMA_SCANNER_CPU_REQUEST`, `SAMMA_SCANNER_MEMORY_REQUEST`, `SAMMA_SCANNER_CPU_LIMIT`, `SAMMA_SCANNER_MEMORY_LIMIT` | `100m`, `128Mi`, `1`, `512Mi` | Resources of every scanner container. |
+| `SAMMA_BROWSER_CPU_REQUEST`, `SAMMA_BROWSER_MEMORY_REQUEST`, `SAMMA_BROWSER_CPU_LIMIT`, `SAMMA_BROWSER_MEMORY_LIMIT` | `250m`, `512Mi`, `1`, `1Gi` | Resources of headless-browser scanner containers, see [Headless-browser scanners](#headless-browser-scanners). |
+| `SAMMA_BROWSER_SHM_SIZE` | `256Mi` | Size limit of the memory-backed `/dev/shm` of headless-browser scanner pods. |
 | `SAMMA_NATS_SECRET` | unset | Secret with the key `scanner-password`; scanner pods get `NATS_USER`, `NATS_PASSWORD` and a `NATS_URL` with credentials from it. Unset: no credentials. See [NATS authentication](#nats-authentication). |
 | `SAMMA_NATS_SCANNER_USER` | `scanner` | The NATS user scanner pods log in as. |
 
@@ -1388,6 +1417,7 @@ kubectl delete crd scanner.samma.io scanreports.samma.io   # Helm leaves CRDs in
 | `scanners.imagePrefix`, `scanners.imageTag`, `scanners.images` | `""`, `""`, `{}` | Mirror and per-scanner image references, see [Scan Jobs and CronJobs](#scan-jobs-and-cronjobs) |
 | `scanners.pullPolicy` | `IfNotPresent` | `imagePullPolicy` of scanner containers |
 | `scanners.resources` | 100m/128Mi requests, 1/512Mi limits | Resources of every scanner container |
+| `scanners.browser.resources`, `scanners.browser.shmSize` | 250m/512Mi requests, 1/1Gi limits; `256Mi` | Resources and `/dev/shm` size of headless-browser scanner containers |
 | `scanners.maxConcurrentScans` | `2` | Scan Jobs allowed to run at the same time, scheduled runs included |
 | `scanners.allowed` | `[]` (every scanner) | Scanners the operator may run, see [Allowed scanners](#allowed-scanners) |
 | `scanners.defaultSchedule` | `""` (weekly, `0 0 * * 0`) | Schedule of Scanners that set none, see [Concurrency and scheduling](#concurrency-and-scheduling) |
