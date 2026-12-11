@@ -354,7 +354,7 @@ networkPolicies:
 timescaledb:
   enabled: true
   image: timescale/timescaledb
-  tag: latest-pg15
+  tag: 2.28.3-pg15
   digest: "sha256:6343bdc87ca132c6b53acb26113a6bad1821d188fa39975a745f32ddd9757634"
   pullPolicy: IfNotPresent
   storage: 10Gi
