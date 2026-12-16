@@ -34,8 +34,11 @@ jobs:
       - name: Collector unit tests
         run: python3 -m unittest discover -s collector/tests -t collector
 
+      - name: Agent unit tests
+        run: python3 -m unittest discover -s agent/tests -t agent
+
       - name: Byte-compile every module
-        run: python3 -m compileall -q operator/code bridge/code api/code collector/code
+        run: python3 -m compileall -q operator/code bridge/code api/code collector/code agent/code
 
       - uses: azure/setup-helm@v4
 
@@ -106,7 +109,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [operator, api, bridge, collector]
+        component: [operator, api, bridge, collector, agent]
     steps:
       - uses: actions/checkout@v4
 

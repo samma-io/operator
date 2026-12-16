@@ -984,6 +984,23 @@ curl -s localhost:9100/metrics | grep samma_findings
 
 ---
 
+## Agent
+
+For a cluster samma.io cannot reach. The agent asks samma.io for due targets
+with a scanner key (made on the samma.io scanners page), starts them through
+the api, forwards what the scanners publish on NATS, and reports each scan
+finished when its Jobs are. It then removes the Scanners: samma.io owns the
+schedule. It only makes outbound HTTPS calls.
+
+```bash
+kubectl -n samma-io create secret generic samma-scanner-key --from-literal=key=samma_scan_...
+helm upgrade --install samma-operator oci://ghcr.io/samma-io/charts/samma-operator -n samma-io \
+  --set acceptScanningTerms=true --set timescaledb.enabled=false \
+  --set api.existingSecret=samma-api-token \
+  --set agent.enabled=true --set agent.existingSecret=samma-scanner-key \
+  --set clusterName=scanner-1
+```
+
 ## Scanner profiles
 
 Profiles are stored in the `scanner-profiles` ConfigMap in the operator's namespace. Pass `"profile": "<name>"` to `PUT /target` to select one.
