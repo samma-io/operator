@@ -1,0 +1,140 @@
+{{- if .Values.agent.enabled }}
+{{- include "samma.consentGate" . -}}
+{{- /*
+The agent (README, "Agent"): fetches the scans samma.io has for this cluster,
+starts them through the api, and posts the results back. For clusters samma.io
+cannot reach. It reads Scanners and Jobs in its own namespace, nothing else.
+*/ -}}
+{{- $a := .Values.agent }}
+{{- if not .Values.api.enabled }}
+{{- fail "agent.enabled needs api.enabled: the agent starts scans through the api" }}
+{{- end }}
+{{- if not $a.existingSecret }}
+{{- fail "agent.enabled needs agent.existingSecret: a Secret with the key \"key\" holding a samma.io scanner key" }}
+{{- end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Values.serviceAccounts.agent }}
+  namespace: {{ .Values.namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: samma-agent
+  namespace: {{ .Values.namespace }}
+rules:
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list"]
+  - apiGroups: ["samma.io"]
+    resources: ["scanner"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: samma-agent
+  namespace: {{ .Values.namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: samma-agent
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.serviceAccounts.agent }}
+    namespace: {{ .Values.namespace }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: samma-agent
+  namespace: {{ .Values.namespace }}
+spec:
+  replicas: 1
+  # One agent at a time: two would remove each other's Scanners at startup.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: samma-agent
+  template:
+    metadata:
+      labels:
+        app: samma-agent
+    spec:
+      serviceAccountName: {{ .Values.serviceAccounts.agent }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ $a.runAsUser }}
+        runAsGroup: {{ $a.runAsGroup }}
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: samma-agent
+          image: {{ include "samma.image" (dict "spec" $a "chart" .Chart) }}
+          imagePullPolicy: {{ $a.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 9100
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9100
+            periodSeconds: 30
+          env:
+            - name: SAMMA_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: SAMMA_VERSION
+              value: {{ .Chart.AppVersion | quote }}
+            {{- with include "samma.clusterNameEnv" . }}{{ . | nindent 12 }}{{- end }}
+            - name: SAMMA_IO_API_URL
+              value: {{ $a.apiUrl | default .Values.config.apiUrl | quote }}
+            - name: SAMMA_SCANNER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $a.existingSecret }}
+                  key: key
+            - name: SAMMA_API_URL
+              value: "http://samma-api:8080"
+            - name: SAMMA_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.api.existingSecret | default "samma-api-token" }}
+                  key: token
+            - name: NATS_URL
+              value: {{ include "samma.natsUrl" . | quote }}
+            - name: NATS_SUBJECT
+              value: {{ .Values.config.natsSubject | quote }}
+            {{- with include "samma.natsSecret" . }}
+            # Subscribe only, like the bridge.
+            - name: NATS_USER
+              value: {{ $.Values.nats.auth.bridgeUser | quote }}
+            - name: NATS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: bridge-password
+            {{- end }}
+            - name: AGENT_CAPACITY
+              value: {{ $a.capacity | quote }}
+            - name: POLL_INTERVAL_SECONDS
+              value: {{ $a.pollIntervalSeconds | quote }}
+            - name: JOB_TIMEOUT_SECONDS
+              value: {{ $a.jobTimeoutSeconds | quote }}
+          resources:
+            {{- toYaml $a.resources | nindent 12 }}
+{{- end }}

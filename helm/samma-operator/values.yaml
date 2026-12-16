@@ -38,6 +38,7 @@ serviceAccounts:
   bridge: samma-bridge
   scanner: samma-scanner
   collector: samma-collector
+  agent: samma-agent
 
 # Images. Every component takes image, tag, digest and pullPolicy:
 #   tag     empty means the chart's appVersion (the release the chart came
@@ -411,6 +412,37 @@ bridge:
     requests:
       cpu: 50m
       memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+# Agent: for a cluster samma.io cannot reach (README, "Agent"). It fetches the
+# scans samma.io has for this cluster, runs them through the api and posts the
+# results back. Off by default. Needs api.enabled and a scanner key. With it,
+# set bridge.storeInTimescaleDB=false unless this cluster keeps its own copy.
+agent:
+  enabled: false
+  image: ghcr.io/samma-io/samma-agent
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+  runAsUser: 1000
+  runAsGroup: 1000
+  # The samma.io it takes work from (https). Empty: config.apiUrl.
+  apiUrl: ""
+  # A Secret of your own with the key "key": a samma.io scanner key.
+  existingSecret: ""
+  # How many targets are scanned at once. scanners.maxConcurrentScans still
+  # limits the Jobs that run.
+  capacity: 2
+  pollIntervalSeconds: 30
+  # A target's scan that takes longer is reported as failed.
+  jobTimeoutSeconds: 7200
+  egressPorts: [443]
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
     limits:
       cpu: 200m
       memory: 256Mi
