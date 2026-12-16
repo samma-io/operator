@@ -4,8 +4,8 @@ description: Kubernetes operator that runs security scanners against the hosts y
 type: application
 # version and appVersion move together: a release is a tag v<version>, and
 # the release workflow refuses a tag that does not match this file.
-version: 0.2.13
-appVersion: "0.2.13"
+version: 0.2.14
+appVersion: "0.2.14"
 kubeVersion: ">=1.25.0"
 home: https://samma.io
 sources:
@@ -32,5 +32,5 @@ annotations:
       displayName: ScanReport
       description: The findings of one scanner against one target.
   artifacthub.io/changes: |
-    - kind: fixed
-      description: The bridge's /metrics, /healthz and /readyz listener and the API now listen on IPv6 as well as IPv4. On an IPv6 or IPv6-first dual-stack cluster the kubelet probes the pod's IPv6 address, which the IPv4-only listener refused, so the bridge never became ready and the Helm install timed out.
+    - kind: added
+      description: An optional agent (agent.enabled) for a cluster samma.io cannot reach. It fetches due targets from samma.io with a scanner key, runs them and posts the results back.
