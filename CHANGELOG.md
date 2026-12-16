@@ -5,8 +5,11 @@ A release is a tag `v<version>` on `main`. Pushing it runs
 `oci://ghcr.io/samma-io/charts/samma-operator` and the images to
 `ghcr.io/samma-io/samma-{operator,api,bridge}` (README, "Releases").
 
-## Unreleased
+## 0.2.14
 
+- New optional component, `samma-agent` (`agent.enabled`, off by default), for a cluster samma.io
+  cannot reach. It claims due targets from samma.io with a scanner key, runs them through the api,
+  posts the scan messages back and removes the Scanners when their Jobs are done. README, "Agent".
 - Headless-browser scanner support (operator#57): `ScannerSpec.browser` gives a scanner its own
   resources (`scanners.browser.resources`, default 250m/512Mi requests, 1/1Gi limits), a
   memory-backed `/dev/shm` (`scanners.browser.shmSize`, 256Mi) and `BROWSER_NO_SANDBOX=1`; no
