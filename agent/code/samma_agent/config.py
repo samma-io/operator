@@ -22,7 +22,7 @@ class Config(object):
         self.scanner_key = text("SAMMA_SCANNER_KEY")
         self.cluster_name = text("SAMMA_CLUSTER_NAME")
         self.version = text("SAMMA_VERSION") or "dev"
-        self.api_url = text("SAMMA_API_URL", "http://samma-api:8080").rstrip("/")
+        self.api_url = text("SAMMA_API_URL", "http://api:8080").rstrip("/")
         self.api_token = text("SAMMA_API_TOKEN")
         self.namespace = text("SAMMA_NAMESPACE", "samma-io")
         self.nats_url = text("NATS_URL", "nats://nats:4222")

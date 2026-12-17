@@ -109,7 +109,7 @@ spec:
                   name: {{ $a.existingSecret }}
                   key: key
             - name: SAMMA_API_URL
-              value: "http://samma-api:8080"
+              value: "http://api:8080"
             - name: SAMMA_API_TOKEN
               valueFrom:
                 secretKeyRef:
