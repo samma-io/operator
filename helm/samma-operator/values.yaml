@@ -95,6 +95,9 @@ scanners:
   classicTags:
     nikto: sha-362c174
     nmap: sha-6e0042c
+  # The Go base scanner (github.com/samma-io/samma-basic-scanner), released on
+  # its own: ghcr.io/samma-io/samma-basic-scanner:<basicTag>.
+  basicTag: sha-5b0de71
   # imagePrefix replaces the registry and organisation of every scanner
   # image, keeping the image's base name (a mirror of the detect images
   # becomes <imagePrefix>/detect-dns-scanner:<imageTag, else detectTag>;

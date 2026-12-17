@@ -428,6 +428,15 @@ CLASSIC_TAGS = {
     "nmap": "sha-6e0042c",
 }
 
+# samma-io/samma-basic-scanner: one Go scanner for host, network and web
+# facts, released on its own. The chart (scanners.basicTag) and the raw
+# manifest pin the same build.
+BASIC_SCANNER_TAG = "sha-5b0de71"
+
+SCANNERS["basic-scanner"] = ScannerSpec(
+    "basic-scanner", "ghcr.io/samma-io/samma-basic-scanner:" + BASIC_SCANNER_TAG, reports=True
+)
+
 SCANNERS["nikto"] = ScannerSpec("nikto", "ghcr.io/samma-io/nikto:" + CLASSIC_TAGS["nikto"])
 # nmap's default mode gets NMAP_UNPRIVILEGED=1, which the image honours, and
 # needs no sudo. sudo=True keeps allowPrivilegeEscalation for raw-sockets mode

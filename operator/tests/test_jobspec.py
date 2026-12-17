@@ -365,6 +365,14 @@ class ImageTests(unittest.TestCase):
                 self.assertIsNotNone(match, env + " missing from the manifest")
                 self.assertEqual(match.group(1), jobspec.SCANNERS[name].image)
 
+    def test_basic_scanner_pin_matches_chart_and_manifest(self):
+        image = "ghcr.io/samma-io/samma-basic-scanner:" + jobspec.BASIC_SCANNER_TAG
+        self.assertEqual(jobspec.SCANNERS["basic-scanner"].image, image)
+        with open(os.path.join(REPO_DIR, "helm", "samma-operator", "values.yaml")) as f:
+            self.assertIn("\n  basicTag: %s\n" % jobspec.BASIC_SCANNER_TAG, f.read())
+        with open(os.path.join(REPO_DIR, "manifest", "samma-operator.yaml")) as f:
+            self.assertIn('value: "%s"' % image, f.read())
+
     def test_override_wins_over_prefix(self):
         nmap = jobspec.SCANNERS["nmap"]
         s = settings(image_prefix="ghcr.io/x", image_overrides={"nmap": "r.example/nmap:v9"})
@@ -391,6 +399,15 @@ class BuildJobTests(unittest.TestCase):
         self.settings = settings()
         spec, variant = run("dns-scanner")
         self.job = jobspec.build_job(spec, variant, "www.example.com", ENV, self.settings, owner=OWNER, scanner_name="my-scanner")
+
+    def test_basic_scanner_job(self):
+        spec, variant = run("basic-scanner")
+        self.assertTrue(spec.reports)
+        job = jobspec.build_job(spec, variant, "www.example.com", ENV, self.settings, owner=OWNER)
+        container = container_of(job)
+        self.assertEqual(container["name"], "basic-scanner")
+        self.assertEqual(env_dict(container)["TARGET"], "www.example.com")
+        self.assertNotIn("command", container)
 
     def test_shape(self):
         job = self.job

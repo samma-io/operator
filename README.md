@@ -57,7 +57,13 @@ PUT /target  →  API creates Scanner CRDs  →  Operator watches CRDs
 
 ### Scanner types
 
-There are two scanner families:
+The **base scanner**, `basic-scanner`
+(`ghcr.io/samma-io/samma-basic-scanner`, from
+[samma-io/samma-basic-scanner](https://github.com/samma-io/samma-basic-scanner), tag
+`scanners.basicTag`), is one Go container that records DNS, address, port, SSH, TLS and web facts
+about a host, so that samma.io can show what changed between runs. It reports like a detect scanner.
+
+There are also two scanner families:
 
 **detect**: the modern scanners (`ghcr.io/samma-io/detect-*`, from
 [samma-io/detect](https://github.com/samma-io/detect)). Single container, results published
@@ -1430,6 +1436,7 @@ kubectl delete crd scanner.samma.io scanreports.samma.io   # Helm leaves CRDs in
 | `nodeSelector` | `kubernetes.io/arch: amd64` | Node selector for all pods |
 | `serviceAccounts.operator` / `api` / `bridge` / `scanner` | `samma-operator`, `samma-api`, `samma-bridge`, `samma-scanner` | ServiceAccount names, see [RBAC](#rbac) |
 | `scanners.detectTag` | `2.0.5` | Tag of every detect scanner image, see [Scanner types](#scanner-types) |
+| `scanners.basicTag` | `sha-5b0de71` | Tag of the basic-scanner image |
 | `scanners.classicTags` | `nikto: sha-362c174`, `nmap: sha-6e0042c` | Tags of the nmap and nikto images, see [Scanner types](#scanner-types) |
 | `scanners.imagePrefix`, `scanners.imageTag`, `scanners.images` | `""`, `""`, `{}` | Mirror and per-scanner image references, see [Scan Jobs and CronJobs](#scan-jobs-and-cronjobs) |
 | `scanners.pullPolicy` | `IfNotPresent` | `imagePullPolicy` of scanner containers |
