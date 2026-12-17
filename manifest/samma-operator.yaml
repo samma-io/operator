@@ -545,6 +545,8 @@ spec:
               value: "ghcr.io/samma-io/detect-whois-scanner:2.0.5"
             # nmap and nikto, pinned to the builds this operator was tested
             # with (the chart's scanners.classicTags).
+            - name: SAMMA_SCANNER_IMAGE_BASIC_SCANNER
+              value: "ghcr.io/samma-io/samma-basic-scanner:sha-5b0de71"
             - name: SAMMA_SCANNER_IMAGE_NIKTO
               value: "ghcr.io/samma-io/nikto:sha-362c174"
             - name: SAMMA_SCANNER_IMAGE_NMAP

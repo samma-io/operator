@@ -129,6 +129,10 @@ spec:
               value: {{ printf "%s/%s:%s" $registry $name ($.Values.scanners.imageTag | default $tag) | quote }}
             {{- end }}
             {{- end }}
+            {{- if not (hasKey .Values.scanners.images "basic-scanner") }}
+            - name: SAMMA_SCANNER_IMAGE_BASIC_SCANNER
+              value: {{ printf "%s/samma-basic-scanner:%s" $registry (.Values.scanners.imageTag | default .Values.scanners.basicTag) | quote }}
+            {{- end }}
             {{- range $name, $image := .Values.scanners.images }}
             - name: SAMMA_SCANNER_IMAGE_{{ $name | upper | replace "-" "_" }}
               value: {{ $image | quote }}
