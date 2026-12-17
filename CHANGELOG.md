@@ -5,7 +5,7 @@ A release is a tag `v<version>` on `main`. Pushing it runs
 `oci://ghcr.io/samma-io/charts/samma-operator` and the images to
 `ghcr.io/samma-io/samma-{operator,api,bridge}` (README, "Releases").
 
-## Unreleased
+## 0.2.16
 
 - New scanner `basic-scanner` (samma-io/samma-basic-scanner), in the `default`, `detect` and `all`
   profiles. A cluster that already has a `scanner-profiles` ConfigMap keeps it: add the name there.
