@@ -86,6 +86,11 @@ jobs:
             --set collector.enabled=true > /dev/null 2>&1; then
             echo "the collector rendered without a token"; exit 1
           fi
+          # The agent calls the api by a Service name the chart really creates.
+          agent=$(helm template samma helm/samma-operator --set acceptScanningTerms=true --set timescaledb.password=lint --set api.token=lint \
+            --set agent.enabled=true --set agent.existingSecret=lint)
+          host=$(echo "$agent" | grep -A1 'name: SAMMA_API_URL' | sed -n 's|.*http://\([a-z0-9-]*\):8080.*|\1|p')
+          echo "$agent" | grep -A3 '^kind: Service$' | grep -qx "  name: $host"
           # clusterName reaches the operator, the api and the collector; a bad one is refused.
           helm template samma helm/samma-operator --set acceptScanningTerms=true --set timescaledb.password=lint --set api.token=lint \
             --set clusterName=prod-eu --set collector.enabled=true --set collector.apiToken=lint \

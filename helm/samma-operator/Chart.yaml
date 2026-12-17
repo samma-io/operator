@@ -4,8 +4,8 @@ description: Kubernetes operator that runs security scanners against the hosts y
 type: application
 # version and appVersion move together: a release is a tag v<version>, and
 # the release workflow refuses a tag that does not match this file.
-version: 0.2.14
-appVersion: "0.2.14"
+version: 0.2.15
+appVersion: "0.2.15"
 kubeVersion: ">=1.25.0"
 home: https://samma.io
 sources:
@@ -32,5 +32,5 @@ annotations:
       displayName: ScanReport
       description: The findings of one scanner against one target.
   artifacthub.io/changes: |
-    - kind: added
-      description: An optional agent (agent.enabled) for a cluster samma.io cannot reach. It fetches due targets from samma.io with a scanner key, runs them and posts the results back.
+    - kind: fixed
+      description: samma-agent called the api as samma-api, but its Service is named api, so no scan could start.
